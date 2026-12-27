@@ -64,6 +64,7 @@ let config = {
   node: 'node',
   cacheDir: '',
   style: 'off' as DiagramStyle,
+  needsImageVariable: false,
   teach: true,
   textScale: 1,
   theme: 'auto',
@@ -216,8 +217,6 @@ export const register: Register = (on, options) => {
     lineEm: numberOption(options, 'line_height', geometry.lineEm),
   }
 
-  let explainImageVariable = false
-
   on('session.start', async ($, e, next) => {
     const env = {
       TERM_PROGRAM: await $.env.get('TERM_PROGRAM'),
@@ -227,7 +226,6 @@ export const register: Register = (on, options) => {
       CLAUDE_CODE_FORCE_TERMINAL_IMAGES: await $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES'),
     }
     const mode = stringOption(options, 'mode', 'auto')
-    explainImageVariable = mode === 'auto' && needsImageVariable(env)
     const settings = (await $.settings.read()) as { theme?: unknown }
     const cacheHome = (await $.env.get('XDG_CACHE_HOME')) ?? `${(await $.env.get('HOME')) ?? ''}/.cache`
     const theme = stringOption(options, 'theme', 'auto').toLowerCase()
@@ -239,6 +237,7 @@ export const register: Register = (on, options) => {
       node: stringOption(options, 'node_path', 'node'),
       cacheDir: `${cacheHome}/mermaid-inline/v${VERSION}`,
       style: diagramStyle(env, mode),
+      needsImageVariable: mode === 'auto' && needsImageVariable(env),
       teach: options.teach_claude !== false,
       textScale: Math.min(3, Math.max(0.3, numberOption(options, 'text_scale', 1))),
       theme: THEMES.includes(theme) ? theme : 'auto',
@@ -270,15 +269,16 @@ export const register: Register = (on, options) => {
     const notes = optionNotes.map(note => `Note: ${note}`)
     if (config.style === 'off') return { text: ['Diagrams: left as code (mode is off)', ...notes].join('\n') }
     if (config.style === 'text') {
-      if (explainImageVariable) {
-        return { text: [
-          'Diagrams: drawn as Unicode box drawing (Claude Code shows no pictures in Rex unless CLAUDE_CODE_FORCE_TERMINAL_IMAGES is 1)',
-          'To turn pictures on, add this line to ~/.zshenv and start Claude Code in a new Rex tab: [[ $TERM_PROGRAM == rex ]] && export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1',
-          ...notes,
-        ].join('\n') }
+      const why = stringOption(options, 'mode', 'auto') === 'text'
+        ? 'mode is text'
+        : config.needsImageVariable
+          ? 'Claude Code shows no pictures in Rex unless CLAUDE_CODE_FORCE_TERMINAL_IMAGES is 1'
+          : 'this terminal shows no kitty-graphics pictures'
+      const lines = [`Diagrams: drawn as Unicode box drawing (${why})`]
+      if (config.needsImageVariable) {
+        lines.push('To turn pictures on, add this line to ~/.zshenv and start Claude Code in a new Rex tab: [[ $TERM_PROGRAM == rex ]] && export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1')
       }
-      const why = stringOption(options, 'mode', 'auto') === 'text' ? 'mode is text' : 'this terminal shows no kitty-graphics pictures'
-      return { text: [`Diagrams: drawn as Unicode box drawing (${why})`, ...notes].join('\n') }
+      return { text: [...lines, ...notes].join('\n') }
     }
     const overrides = Object.entries(config.overrides)
       .map(([name, value]) => `${name}=${value}`)

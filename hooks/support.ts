@@ -1,18 +1,23 @@
 export type DiagramStyle = 'pictures' | 'text' | 'off'
 
-// Pictures reach the screen through the kitty graphics protocol's Unicode
-// placeholders, which Ghostty (and cmux, built on it), Rex and kitty speak.
-// tmux passes none of it through.
+export function terminalOf(env: Record<string, string | undefined>): 'rex' | 'ghostty' | 'kitty' | undefined {
+  // REX_TERM can give Rex another terminal's name in TERM, so check Rex first.
+  if (env.TERM_PROGRAM === 'rex' || env.TERM === 'xterm-rex') return 'rex'
+  if (env.TERM_PROGRAM === 'ghostty' || env.TERM === 'xterm-ghostty') return 'ghostty'
+  if (env.TERM?.includes('kitty') || env.KITTY_WINDOW_ID) return 'kitty'
+  return undefined
+}
+
+// Claude Code 2.1.358 does not recognize Rex's name and shows Image alt
+// text unless this variable is 1. See anthropics/claude-code#112838.
+export function needsImageVariable(env: Record<string, string | undefined>): boolean {
+  return !env.TMUX && terminalOf(env) === 'rex' && env.CLAUDE_CODE_FORCE_TERMINAL_IMAGES !== '1'
+}
+
+// Pictures use kitty graphics Unicode placeholders. tmux does not pass them
+// through.
 export function showsPictures(env: Record<string, string | undefined>): boolean {
-  if (env.TMUX) return false
-  return (
-    env.TERM_PROGRAM === 'ghostty' ||
-    env.TERM === 'xterm-ghostty' ||
-    env.TERM_PROGRAM === 'rex' ||
-    env.TERM === 'xterm-rex' ||
-    Boolean(env.TERM?.includes('kitty')) ||
-    Boolean(env.KITTY_WINDOW_ID)
-  )
+  return !env.TMUX && terminalOf(env) !== undefined && !needsImageVariable(env)
 }
 
 // How replies show their diagrams: pictures where the terminal can draw them,

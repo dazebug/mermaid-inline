@@ -24,12 +24,18 @@ test('color overrides are key=#rrggbb pairs; the rest is named as rejected', () 
   expect(parseColors('')).toEqual({ colors: {}, rejected: [] })
 })
 
-test('Rex draws pictures in auto mode outside tmux', () => {
-  for (const env of [{ TERM_PROGRAM: 'rex' }, { TERM: 'xterm-rex' }]) {
-    expect(showsPictures(env)).toBe(true)
-    expect(diagramStyle(env, 'auto')).toBe('pictures')
-    const inside = { ...env, TMUX: '/tmp/tmux/default,1,0' }
-    expect(showsPictures(inside)).toBe(false)
-    expect(diagramStyle(inside, 'auto')).toBe('text')
+test('Rex draws pictures in auto mode only with terminal images forced outside tmux', () => {
+  const cases = [
+    { TERM_PROGRAM: 'rex' },
+    { TERM: 'xterm-rex' },
+    { TERM_PROGRAM: 'rex', TERM: 'xterm-ghostty' },
+    { TERM_PROGRAM: 'rex', KITTY_WINDOW_ID: '1' },
+  ]
+  for (const env of cases) {
+    const forced = { ...env, CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1' }
+    expect(diagramStyle(forced, 'auto')).toBe('pictures')
+    expect(diagramStyle(env, 'auto')).toBe('text')
+    expect(diagramStyle({ ...env, CLAUDE_CODE_FORCE_TERMINAL_IMAGES: 'true' }, 'auto')).toBe('text')
+    expect(diagramStyle({ ...forced, TMUX: '/tmp/tmux/default,1,0' }, 'auto')).toBe('text')
   }
 })

@@ -169,14 +169,14 @@ test('auto probes Rex before Ghostty and kitty', async ($, on) => {
     return { value: probeResult({}) }
   })
   for (const env of cases) {
-    options.env = env
+    options.env = { ...env, CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1' }
     await $.session.start(SESSION)
   }
   expect(requests).toEqual(['rex', 'rex', 'rex', 'rex'])
 })
 
 test('Rex keeps the configured cell and Claude Code colors when the probe cannot read them', async ($, on) => {
-  engine(on, undefined, { env: { TERM_PROGRAM: 'rex' } })
+  engine(on, undefined, { env: { TERM_PROGRAM: 'rex', CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1' } })
   on('process.run', async () => ({
     value: probeResult({
       cell: { ok: false, reason: "Rex's font settings can only be read on the Mac that runs Rex" },
@@ -189,4 +189,31 @@ test('Rex keeps the configured cell and Claude Code colors when the probe cannot
   expect(text).toContain('Cell: height/width 2.125, 1.308 em tall')
   expect(text).toContain("Rex's font settings can only be read on the Mac that runs Rex); using the settings")
   expect(text).toContain("the plugin does not read Rex's theme colors); theme auto fits Claude Code's dark or light theme")
+})
+
+test('Rex explains how to enable pictures outside tmux', async ($, on) => {
+  const options: { env: Record<string, string> } = { env: { TERM_PROGRAM: 'rex' } }
+  engine(on, undefined, options)
+  let calls = 0
+  on('process.run', async () => {
+    calls++
+    return { value: probeResult({}) }
+  })
+  const command = {
+    command: 'mermaid-inline',
+    args: '',
+    origin: { kind: 'composer' as const },
+    presentation: { isFullscreen: false, columns: 80 },
+  }
+  await $.session.start(SESSION)
+  expect(calls).toBe(0)
+  expect((await $.command.run(command)).text).toBe([
+    'Diagrams: drawn as Unicode box drawing (Claude Code shows no pictures in Rex unless CLAUDE_CODE_FORCE_TERMINAL_IMAGES is 1)',
+    'To turn pictures on, add this line to ~/.zshenv and start Claude Code in a new Rex tab: [[ $TERM_PROGRAM == rex ]] && export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1',
+  ].join('\n'))
+
+  options.env = { TERM_PROGRAM: 'rex', CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1', TMUX: '/tmp/tmux/default,1,0' }
+  await $.session.start(SESSION)
+  expect(calls).toBe(0)
+  expect((await $.command.run(command)).text).toBe('Diagrams: drawn as Unicode box drawing (this terminal shows no kitty-graphics pictures)')
 })

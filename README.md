@@ -6,13 +6,13 @@ Mermaid Inline draws the Mermaid diagrams in Claude's replies right inside your 
 
 *Ghostty with its default font (JetBrains Mono, 13pt) and the plugin's default settings.*
 
-Diagrams are laid out by [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid) and drawn through the kitty graphics protocol, so pictures need a terminal that shows them that way: [Ghostty](https://ghostty.org/), cmux (built on Ghostty), [Rex](https://www.superlogical.com/rex/docs) or [kitty](https://sw.kovidgoyal.net/kitty/). Everywhere else, including iTerm2, WezTerm, Terminal.app and anything inside tmux, you get the box drawing.
+Diagrams are laid out by [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid) and drawn through the kitty graphics protocol, so pictures need a terminal that shows them that way: [Ghostty](https://ghostty.org/), cmux (built on Ghostty) or [kitty](https://sw.kovidgoyal.net/kitty/), or Rex with an environment variable set ([Pictures in Rex](#pictures-in-rex)). Everywhere else, including iTerm2, WezTerm, Terminal.app and anything inside tmux, you get the box drawing.
 
 ## Requirements
 
 - Claude Code 2.1.287 or later, in a terminal session
 - Node.js 18 or later with npm on your `PATH`: Claude Code uses npm to install the renderer's packages when it installs the plugin, and the plugin runs its renderer with `node`
-- For pictures: Ghostty, cmux, Rex or kitty, not inside tmux, which does not pass the pictures through
+- For pictures: Ghostty, cmux or kitty, or Rex with an environment variable set ([Pictures in Rex](#pictures-in-rex)); not inside tmux, which does not pass the pictures through
 - macOS or Linux
 
 In the Desktop app, VS Code and `claude -p`, the plugin stays out of the way: replies are drawn as usual.
@@ -25,6 +25,16 @@ claude plugin install mermaid-inline@mermaid-inline
 ```
 
 Start a new session, or run `/reload-plugins` in an open one. `/plugin` then lists `mermaid-inline` among the active mods, and `/mermaid-inline` shows whether it draws pictures in this terminal, and the font, colors and design it uses.
+
+## Pictures in Rex
+
+[Rex](https://www.superlogical.com/rex/docs) can draw the pictures, but Claude Code does not accept its name yet and shows each picture's alternative text there instead ([anthropics/claude-code#112838](https://github.com/anthropics/claude-code/issues/112838)). Set [`CLAUDE_CODE_FORCE_TERMINAL_IMAGES`](https://code.claude.com/docs/en/env-vars) to `1` to turn pictures on. In zsh, add this line to `~/.zshenv` and start Claude Code in a new Rex tab:
+
+```bash
+[[ $TERM_PROGRAM == rex ]] && export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1
+```
+
+Use `~/.zshenv` rather than `~/.zshrc`, which is not read when Rex starts `claude` itself. Keep the condition: the variable makes Claude Code draw pictures in every terminal, even one that can't show them. Without the variable, `auto` draws box drawing in Rex and `/mermaid-inline` says why.
 
 ## Diagrams it draws
 
@@ -50,7 +60,7 @@ Set options with `/plugin configure mermaid-inline@mermaid-inline` or in the `/c
 
 | Option | Default | What it does |
 | :- | :- | :- |
-| `mode` | `auto` | `auto` draws pictures in Ghostty, cmux, Rex and kitty outside tmux, and box drawing in other terminals. `on` always draws pictures, `text` always draws box drawing, `off` leaves the code blocks as written. |
+| `mode` | `auto` | `auto` draws pictures in Ghostty, cmux and kitty, and in Rex when `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` is `1`, all outside tmux, and box drawing in other terminals. `on` always draws pictures, `text` always draws box drawing, `off` leaves the code blocks as written. |
 | `teach_claude` | `true` | Adds the diagram section to the system prompt where the plugin draws pictures. |
 | `theme` | `auto` | `auto`, or one of `zinc-light`, `zinc-dark`, `tokyo-night`, `tokyo-night-storm`, `tokyo-night-light`, `catppuccin-mocha`, `catppuccin-latte`, `nord`, `nord-light`, `dracula`, `github-light`, `github-dark`, `solarized-light`, `solarized-dark`, `one-dark`. |
 | `colors` | (none) | Colors that win over the theme's, as `key=#rrggbb` pairs separated by spaces: `bg` (background), `fg` (text), `line` (edges), `accent` (arrow heads, highlights, chart series), `muted` (secondary text), `surface` (node fill), `border` (node outline). For example `accent=#7aa2f7 line=#5c6370`. |
@@ -103,9 +113,9 @@ Mermaid Inline collects no data and sends nothing off your machine: it has no se
 
 ## What it runs, reads and writes
 
-- **Runs**: `node bin/render.mjs` from the plugin folder once per batch of new diagrams, with their Mermaid source on its standard input; it lays each diagram out with beautiful-mermaid and, for pictures, rasterizes it to PNG with [resvg](https://github.com/RazrFalcon/resvg). Where it draws pictures in Ghostty, cmux, Rex or kitty, `node bin/terminal.mjs` once at session start, which on macOS runs `defaults read -g AppleInterfaceStyle` when your Ghostty theme depends on dark mode. For Rex on macOS it runs `defaults read com.superlogical.rex` once for each of `Workspace.terminalFontName` and `Workspace.terminalFontPointSize`. Nothing else is run. Both start through Claude Code's `$.process.run`, as an argument list with no shell, with the `node` that `node_path` names; the terminal check is stopped after 10 seconds and a render after 60. They run as a separate `node` process because Claude Code runs the hooks module itself with no Node.js APIs or WebAssembly and lets it import only its own files, so the npm packages that lay out and draw the diagrams cannot load there.
+- **Runs**: `node bin/render.mjs` from the plugin folder once per batch of new diagrams, with their Mermaid source on its standard input; it lays each diagram out with beautiful-mermaid and, for pictures, rasterizes it to PNG with [resvg](https://github.com/RazrFalcon/resvg). Where it draws pictures in Ghostty, cmux, kitty or Rex, `node bin/terminal.mjs` once at session start, which on macOS runs `defaults read -g AppleInterfaceStyle` when your Ghostty theme depends on dark mode. For Rex on macOS it runs `defaults read com.superlogical.rex` once for each of `Workspace.terminalFontName` and `Workspace.terminalFontPointSize`. Nothing else is run. Both start through Claude Code's `$.process.run`, as an argument list with no shell, with the `node` that `node_path` names; the terminal check is stopped after 10 seconds and a render after 60. They run as a separate `node` process because Claude Code runs the hooks module itself with no Node.js APIs or WebAssembly and lets it import only its own files, so the npm packages that lay out and draw the diagrams cannot load there.
 - **Writes**: the PNG pictures and a small JSON record per diagram in `$XDG_CACHE_HOME/mermaid-inline` (`~/.cache/mermaid-inline` by default). Delete that folder at any time to clear the cache.
-- **Reads**: those cache files; your terminal's settings (Ghostty's `config` files in `~/.config/ghostty` and, on macOS, `~/Library/Application Support/com.mitchellh.ghostty`, the files they include with `config-file`, and the theme file their `theme` names, from `~/.config/ghostty/themes` or Ghostty's or cmux's own theme folder; Rex for Mac's `Workspace.terminalFontName` and `Workspace.terminalFontPointSize` from the `com.superlogical.rex` defaults domain; or `~/.config/kitty/kitty.conf` and the files it includes); the headers of the font files in your font folders, to find and measure the terminal font; the label fonts it draws with; your environment's `TERM`, `TERM_PROGRAM`, `KITTY_WINDOW_ID`, `TMUX`, `HOME`, `XDG_CACHE_HOME`, `XDG_CONFIG_HOME` and `GHOSTTY_RESOURCES_DIR`; and Claude Code's `theme` setting.
+- **Reads**: those cache files; your terminal's settings (Ghostty's `config` files in `~/.config/ghostty` and, on macOS, `~/Library/Application Support/com.mitchellh.ghostty`, the files they include with `config-file`, and the theme file their `theme` names, from `~/.config/ghostty/themes` or Ghostty's or cmux's own theme folder; Rex for Mac's `Workspace.terminalFontName` and `Workspace.terminalFontPointSize` from the `com.superlogical.rex` defaults domain; or `~/.config/kitty/kitty.conf` and the files it includes); the headers of the font files in your font folders, to find and measure the terminal font; the label fonts it draws with; your environment's `TERM`, `TERM_PROGRAM`, `KITTY_WINDOW_ID`, `TMUX`, `CLAUDE_CODE_FORCE_TERMINAL_IMAGES`, `HOME`, `XDG_CACHE_HOME`, `XDG_CONFIG_HOME` and `GHOSTTY_RESOURCES_DIR`; and Claude Code's `theme` setting.
 - **Network**: none at run time. beautiful-mermaid writes a web font `@import` into each SVG, which the renderer removes before drawing; resvg is given local font files and fetches nothing. Claude Code downloads the npm packages pinned in `package-lock.json` (`beautiful-mermaid`, `@resvg/resvg-js` and their dependencies) when it installs the plugin.
 - **Sends**: nothing leaves your machine. The diagram sources go to the local `node` renderer on its standard input, and the pictures come back as files in the cache folder.
 - **Credentials**: none are read.

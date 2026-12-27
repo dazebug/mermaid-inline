@@ -1,7 +1,7 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 import { splitReply } from './parse'
-import { diagramStyle, parseColors, type ColorKey, type DiagramStyle } from './support'
+import { diagramStyle, needsImageVariable, parseColors, terminalOf, type ColorKey, type DiagramStyle } from './support'
 import { mathSpans, type MathSpan } from './tex'
 
 // Part of every cache key: bump it when bin/render.mjs draws differently.
@@ -216,13 +216,18 @@ export const register: Register = (on, options) => {
     lineEm: numberOption(options, 'line_height', geometry.lineEm),
   }
 
+  let explainImageVariable = false
+
   on('session.start', async ($, e, next) => {
     const env = {
       TERM_PROGRAM: await $.env.get('TERM_PROGRAM'),
       TERM: await $.env.get('TERM'),
       KITTY_WINDOW_ID: await $.env.get('KITTY_WINDOW_ID'),
       TMUX: await $.env.get('TMUX'),
+      CLAUDE_CODE_FORCE_TERMINAL_IMAGES: await $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES'),
     }
+    const mode = stringOption(options, 'mode', 'auto')
+    explainImageVariable = mode === 'auto' && needsImageVariable(env)
     const settings = (await $.settings.read()) as { theme?: unknown }
     const cacheHome = (await $.env.get('XDG_CACHE_HOME')) ?? `${(await $.env.get('HOME')) ?? ''}/.cache`
     const theme = stringOption(options, 'theme', 'auto').toLowerCase()
@@ -233,7 +238,7 @@ export const register: Register = (on, options) => {
     config = {
       node: stringOption(options, 'node_path', 'node'),
       cacheDir: `${cacheHome}/mermaid-inline/v${VERSION}`,
-      style: diagramStyle(env, stringOption(options, 'mode', 'auto')),
+      style: diagramStyle(env, mode),
       teach: options.teach_claude !== false,
       textScale: Math.min(3, Math.max(0.3, numberOption(options, 'text_scale', 1))),
       theme: THEMES.includes(theme) ? theme : 'auto',
@@ -244,12 +249,9 @@ export const register: Register = (on, options) => {
     fontReport = 'set by hand (font_metrics is manual)'
     colorReport = 'not looked up in this terminal'
     if (config.style === 'pictures') {
-      // Rex can name another terminal in TERM through REX_TERM, so it comes first.
-      const isRex = env.TERM_PROGRAM === 'rex' || env.TERM === 'xterm-rex'
-      const isGhostty = env.TERM_PROGRAM === 'ghostty' || env.TERM === 'xterm-ghostty'
-      const isKitty = Boolean(env.TERM?.includes('kitty')) || Boolean(env.KITTY_WINDOW_ID)
+      const name = terminalOf(env)
       const measureFont = stringOption(options, 'font_metrics', 'auto') !== 'manual'
-      if (isRex || isGhostty || isKitty) await probeTerminal($, isRex ? 'rex' : isGhostty ? 'ghostty' : 'kitty', measureFont)
+      if (name !== undefined) await probeTerminal($, name, measureFont)
       else if (measureFont) fontReport = 'no font rules for this terminal; using the settings'
     }
     if (config.style !== 'off') {
@@ -268,6 +270,13 @@ export const register: Register = (on, options) => {
     const notes = optionNotes.map(note => `Note: ${note}`)
     if (config.style === 'off') return { text: ['Diagrams: left as code (mode is off)', ...notes].join('\n') }
     if (config.style === 'text') {
+      if (explainImageVariable) {
+        return { text: [
+          'Diagrams: drawn as Unicode box drawing (Claude Code shows no pictures in Rex unless CLAUDE_CODE_FORCE_TERMINAL_IMAGES is 1)',
+          'To turn pictures on, add this line to ~/.zshenv and start Claude Code in a new Rex tab: [[ $TERM_PROGRAM == rex ]] && export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1',
+          ...notes,
+        ].join('\n') }
+      }
       const why = stringOption(options, 'mode', 'auto') === 'text' ? 'mode is text' : 'this terminal shows no kitty-graphics pictures'
       return { text: [`Diagrams: drawn as Unicode box drawing (${why})`, ...notes].join('\n') }
     }

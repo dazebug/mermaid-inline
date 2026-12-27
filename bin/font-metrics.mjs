@@ -2,10 +2,10 @@
 // the mod can size diagram pictures to whole cells without the user
 // measuring anything. Adapted from latex-inline's bin/font-metrics.mjs (MIT,
 // the same author). For `ghostty`, `rex` or `kitty`,
-// `terminalCell({ terminal })` answers `{ ok: true, family, file, size, cell_aspect, baseline,
-// line_height }`, or `{ ok: false, reason }` when the font can't be worked
-// out. It reads only terminal config files or Rex's macOS defaults, and
-// the headers of installed font files.
+// `terminalCell({ terminal })` answers `{ ok: true, family, file, size,
+// cell_aspect, baseline, line_height }`, or `{ ok: false, reason }` when
+// the font can't be worked out. It reads only terminal config files or
+// Rex's macOS defaults, and the headers of installed font files.
 //
 // Ghostty (and cmux, which reads Ghostty's config) sizes a cell from the
 // font's tables: the widest advance among printable ASCII is the width, and
@@ -326,8 +326,9 @@ export function ghosttyConfigText(home, xdgConfigHome, platform) {
 const REX_FONT_NAME = 'Workspace.terminalFontName'
 const REX_FONT_SIZE = 'Workspace.terminalFontPointSize'
 
-// Parse the strings printed by defaults read. Keys Rex for Mac has never
-// changed are absent and their settings default to Menlo and 12pt.
+// Rex for Mac keeps its settings in macOS defaults, passed here as
+// `defaults read` prints them. A setting never changed has no key; Rex
+// then uses Menlo at 12pt.
 export function parseRexPreferences(preferences) {
   const fontFamily = preferences[REX_FONT_NAME]?.trim() || undefined
   const points = Number(preferences[REX_FONT_SIZE])
@@ -335,8 +336,7 @@ export function parseRexPreferences(preferences) {
   return { fontFamily, fontSize }
 }
 
-// Rex for Mac stores its settings in macOS defaults. A missing key makes
-// defaults read exit with status 1.
+// A missing key makes `defaults read` exit with status 1.
 function readRexPreference(name) {
   try {
     return execFileSync('defaults', ['read', 'com.superlogical.rex', name], { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).trim()

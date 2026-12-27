@@ -148,7 +148,7 @@ async function probeTerminal($: EngineInterface, name: string, measureFont: bool
       terminal = { background: answer.colors.background, foreground: answer.colors.foreground }
       colorReport = `background ${answer.colors.background}, text ${answer.colors.foreground} (${answer.colors.source})`
     } else {
-      colorReport = `not found (${answer.colors.reason}); using Claude Code's theme`
+      colorReport = `not found (${answer.colors.reason}); theme auto fits Claude Code's dark or light theme`
     }
   } catch (error) {
     fontReport = `lookup failed: ${String(error)}`

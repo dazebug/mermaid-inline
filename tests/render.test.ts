@@ -187,5 +187,5 @@ test('Rex keeps the configured cell and Claude Code colors when the probe cannot
   expect(text).toContain('Diagrams: drawn as pictures')
   expect(text).toContain('Cell: height/width 2.125, 1.308 em tall')
   expect(text).toContain("Rex's font settings can only be read on the Mac that runs Rex); using the settings")
-  expect(text).toContain("the plugin does not read Rex's theme colors); using Claude Code's theme")
+  expect(text).toContain("the plugin does not read Rex's theme colors); theme auto fits Claude Code's dark or light theme")
 })

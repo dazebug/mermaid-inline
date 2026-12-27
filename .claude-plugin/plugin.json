@@ -39,7 +39,7 @@
     "theme": {
       "type": "string",
       "title": "Diagram theme",
-      "description": "auto (the default) draws on your terminal's own background in its text color. Or one of zinc-light, zinc-dark, tokyo-night, tokyo-night-storm, tokyo-night-light, catppuccin-mocha, catppuccin-latte, nord, nord-light, dracula, github-light, github-dark, solarized-light, solarized-dark, one-dark, drawn on its own background.",
+      "description": "auto (the default) draws on your terminal's own background in its text color, or in Rex, whose colors the plugin does not read, in a color that fits Claude Code's theme. Or one of zinc-light, zinc-dark, tokyo-night, tokyo-night-storm, tokyo-night-light, catppuccin-mocha, catppuccin-latte, nord, nord-light, dracula, github-light, github-dark, solarized-light, solarized-dark, one-dark, drawn on its own background.",
       "default": "auto"
     },
     "colors": {

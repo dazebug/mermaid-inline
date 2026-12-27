@@ -8,8 +8,10 @@ export function terminalOf(env: Record<string, string | undefined>): 'rex' | 'gh
   return undefined
 }
 
-// Claude Code 2.1.358 does not recognize Rex's name and shows Image alt
-// text unless this variable is 1. See anthropics/claude-code#112838.
+// Claude Code 2.1.358 goes by the terminal's name and shows an Image's alt text
+// in Rex unless CLAUDE_CODE_FORCE_TERMINAL_IMAGES is 1. A mod is not told, so
+// the check is made here. It can go once Claude Code accepts Rex
+// (anthropics/claude-code#112838).
 export function needsImageVariable(env: Record<string, string | undefined>): boolean {
   return !env.TMUX && terminalOf(env) === 'rex' && env.CLAUDE_CODE_FORCE_TERMINAL_IMAGES !== '1'
 }

@@ -244,11 +244,12 @@ export const register: Register = (on, options) => {
     fontReport = 'set by hand (font_metrics is manual)'
     colorReport = 'not looked up in this terminal'
     if (config.style === 'pictures') {
-      const isGhostty = env.TERM_PROGRAM === 'ghostty' || env.TERM === 'xterm-ghostty'
+      // Rex can name another terminal in TERM through REX_TERM, so it comes first.
       const isRex = env.TERM_PROGRAM === 'rex' || env.TERM === 'xterm-rex'
+      const isGhostty = env.TERM_PROGRAM === 'ghostty' || env.TERM === 'xterm-ghostty'
       const isKitty = Boolean(env.TERM?.includes('kitty')) || Boolean(env.KITTY_WINDOW_ID)
       const measureFont = stringOption(options, 'font_metrics', 'auto') !== 'manual'
-      if (isGhostty || isRex || isKitty) await probeTerminal($, isGhostty ? 'ghostty' : isRex ? 'rex' : 'kitty', measureFont)
+      if (isRex || isGhostty || isKitty) await probeTerminal($, isRex ? 'rex' : isGhostty ? 'ghostty' : 'kitty', measureFont)
       else if (measureFont) fontReport = 'no font rules for this terminal; using the settings'
     }
     if (config.style !== 'off') {

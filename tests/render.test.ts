@@ -154,11 +154,12 @@ function probeResult(answer: object) {
   return { exitCode: 0, stdout: JSON.stringify(answer), stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
 }
 
-test('auto probes Rex before kitty', async ($, on) => {
+test('auto probes Rex before Ghostty and kitty', async ($, on) => {
   const cases: Record<string, string>[] = [
     { TERM_PROGRAM: 'rex' },
     { TERM: 'xterm-rex' },
     { TERM_PROGRAM: 'rex', KITTY_WINDOW_ID: '1' },
+    { TERM_PROGRAM: 'rex', TERM: 'xterm-ghostty' },
   ]
   const options = { env: cases[0] }
   engine(on, undefined, options)
@@ -171,7 +172,7 @@ test('auto probes Rex before kitty', async ($, on) => {
     options.env = env
     await $.session.start(SESSION)
   }
-  expect(requests).toEqual(['rex', 'rex', 'rex'])
+  expect(requests).toEqual(['rex', 'rex', 'rex', 'rex'])
 })
 
 test('Rex keeps the configured cell and Claude Code colors when the probe cannot read them', async ($, on) => {

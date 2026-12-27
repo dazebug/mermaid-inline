@@ -1,5 +1,5 @@
-// Reads one JSON request on stdin, `{ terminal, prefersDark }` with `ghostty`
-// or `kitty`, and writes one JSON answer: the font's cell geometry
+// Reads one JSON request on stdin, `{ terminal, prefersDark }` with `ghostty`,
+// `rex` or `kitty`, and writes one JSON answer: the font's cell geometry
 // (font-metrics.mjs) and the terminal's colors (terminal-colors.mjs), each
 // `{ ok: true, ... }` or `{ ok: false, reason }`.
 import fs from 'node:fs'

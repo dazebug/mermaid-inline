@@ -1,13 +1,15 @@
 export type DiagramStyle = 'pictures' | 'text' | 'off'
 
 // Pictures reach the screen through the kitty graphics protocol's Unicode
-// placeholders, which Ghostty (and cmux, built on it) and kitty speak; tmux
-// passes none of it through.
+// placeholders, which Ghostty (and cmux, built on it), Rex and kitty speak.
+// tmux passes none of it through.
 export function showsPictures(env: Record<string, string | undefined>): boolean {
   if (env.TMUX) return false
   return (
     env.TERM_PROGRAM === 'ghostty' ||
     env.TERM === 'xterm-ghostty' ||
+    env.TERM_PROGRAM === 'rex' ||
+    env.TERM === 'xterm-rex' ||
     Boolean(env.TERM?.includes('kitty')) ||
     Boolean(env.KITTY_WINDOW_ID)
   )

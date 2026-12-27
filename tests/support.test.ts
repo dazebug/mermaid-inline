@@ -23,3 +23,13 @@ test('color overrides are key=#rrggbb pairs; the rest is named as rejected', () 
   })
   expect(parseColors('')).toEqual({ colors: {}, rejected: [] })
 })
+
+test('Rex draws pictures in auto mode outside tmux', () => {
+  for (const env of [{ TERM_PROGRAM: 'rex' }, { TERM: 'xterm-rex' }]) {
+    expect(showsPictures(env)).toBe(true)
+    expect(diagramStyle(env, 'auto')).toBe('pictures')
+    const inside = { ...env, TMUX: '/tmp/tmux/default,1,0' }
+    expect(showsPictures(inside)).toBe(false)
+    expect(diagramStyle(inside, 'auto')).toBe('text')
+  }
+})

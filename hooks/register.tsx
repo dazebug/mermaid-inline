@@ -245,9 +245,10 @@ export const register: Register = (on, options) => {
     colorReport = 'not looked up in this terminal'
     if (config.style === 'pictures') {
       const isGhostty = env.TERM_PROGRAM === 'ghostty' || env.TERM === 'xterm-ghostty'
+      const isRex = env.TERM_PROGRAM === 'rex' || env.TERM === 'xterm-rex'
       const isKitty = Boolean(env.TERM?.includes('kitty')) || Boolean(env.KITTY_WINDOW_ID)
       const measureFont = stringOption(options, 'font_metrics', 'auto') !== 'manual'
-      if (isGhostty || isKitty) await probeTerminal($, isGhostty ? 'ghostty' : 'kitty', measureFont)
+      if (isGhostty || isRex || isKitty) await probeTerminal($, isGhostty ? 'ghostty' : isRex ? 'rex' : 'kitty', measureFont)
       else if (measureFont) fontReport = 'no font rules for this terminal; using the settings'
     }
     if (config.style !== 'off') {

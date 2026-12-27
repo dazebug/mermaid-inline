@@ -34,7 +34,7 @@ Start a new session, or run `/reload-plugins` in an open one. `/plugin` then lis
 [[ $TERM_PROGRAM == rex ]] && export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1
 ```
 
-Use `~/.zshenv` rather than `~/.zshrc`, which is not read when Rex starts `claude` itself. Keep the condition: the variable makes Claude Code draw pictures in every terminal, even one that can't show them. Without the variable, `auto` draws box drawing in Rex and `/mermaid-inline` says why.
+Use `~/.zshenv` rather than `~/.zshrc`, which is not read when Rex starts `claude` itself. Keep the condition: the variable makes Claude Code draw pictures in every terminal, even one that can't show them. On a host you reach over SSH, which gets `TERM` but not `TERM_PROGRAM`, test `$TERM == xterm-rex` instead. Without the variable, `auto` draws box drawing in Rex and `/mermaid-inline` says why.
 
 ## Diagrams it draws
 

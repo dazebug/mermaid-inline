@@ -1,7 +1,7 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 import { splitReply } from './parse'
-import { diagramStyle, parseColors, type ColorKey, type DiagramStyle } from './support'
+import { diagramStyle, needsImageVariable, parseColors, terminalOf, type ColorKey, type DiagramStyle } from './support'
 import { mathSpans, type MathSpan } from './tex'
 
 // Part of every cache key: bump it when bin/render.mjs draws differently.
@@ -64,6 +64,7 @@ let config = {
   node: 'node',
   cacheDir: '',
   style: 'off' as DiagramStyle,
+  needsImageVariable: false,
   teach: true,
   textScale: 1,
   theme: 'auto',
@@ -148,7 +149,7 @@ async function probeTerminal($: EngineInterface, name: string, measureFont: bool
       terminal = { background: answer.colors.background, foreground: answer.colors.foreground }
       colorReport = `background ${answer.colors.background}, text ${answer.colors.foreground} (${answer.colors.source})`
     } else {
-      colorReport = `not found (${answer.colors.reason}); using Claude Code's theme`
+      colorReport = `not found (${answer.colors.reason}); theme auto fits Claude Code's dark or light theme`
     }
   } catch (error) {
     fontReport = `lookup failed: ${String(error)}`
@@ -222,7 +223,9 @@ export const register: Register = (on, options) => {
       TERM: await $.env.get('TERM'),
       KITTY_WINDOW_ID: await $.env.get('KITTY_WINDOW_ID'),
       TMUX: await $.env.get('TMUX'),
+      CLAUDE_CODE_FORCE_TERMINAL_IMAGES: await $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES'),
     }
+    const mode = stringOption(options, 'mode', 'auto')
     const settings = (await $.settings.read()) as { theme?: unknown }
     const cacheHome = (await $.env.get('XDG_CACHE_HOME')) ?? `${(await $.env.get('HOME')) ?? ''}/.cache`
     const theme = stringOption(options, 'theme', 'auto').toLowerCase()
@@ -233,7 +236,8 @@ export const register: Register = (on, options) => {
     config = {
       node: stringOption(options, 'node_path', 'node'),
       cacheDir: `${cacheHome}/mermaid-inline/v${VERSION}`,
-      style: diagramStyle(env, stringOption(options, 'mode', 'auto')),
+      style: diagramStyle(env, mode),
+      needsImageVariable: mode === 'auto' && needsImageVariable(env),
       teach: options.teach_claude !== false,
       textScale: Math.min(3, Math.max(0.3, numberOption(options, 'text_scale', 1))),
       theme: THEMES.includes(theme) ? theme : 'auto',
@@ -244,10 +248,9 @@ export const register: Register = (on, options) => {
     fontReport = 'set by hand (font_metrics is manual)'
     colorReport = 'not looked up in this terminal'
     if (config.style === 'pictures') {
-      const isGhostty = env.TERM_PROGRAM === 'ghostty' || env.TERM === 'xterm-ghostty'
-      const isKitty = Boolean(env.TERM?.includes('kitty')) || Boolean(env.KITTY_WINDOW_ID)
+      const name = terminalOf(env)
       const measureFont = stringOption(options, 'font_metrics', 'auto') !== 'manual'
-      if (isGhostty || isKitty) await probeTerminal($, isGhostty ? 'ghostty' : 'kitty', measureFont)
+      if (name !== undefined) await probeTerminal($, name, measureFont)
       else if (measureFont) fontReport = 'no font rules for this terminal; using the settings'
     }
     if (config.style !== 'off') {
@@ -266,8 +269,16 @@ export const register: Register = (on, options) => {
     const notes = optionNotes.map(note => `Note: ${note}`)
     if (config.style === 'off') return { text: ['Diagrams: left as code (mode is off)', ...notes].join('\n') }
     if (config.style === 'text') {
-      const why = stringOption(options, 'mode', 'auto') === 'text' ? 'mode is text' : 'this terminal shows no kitty-graphics pictures'
-      return { text: [`Diagrams: drawn as Unicode box drawing (${why})`, ...notes].join('\n') }
+      const why = stringOption(options, 'mode', 'auto') === 'text'
+        ? 'mode is text'
+        : config.needsImageVariable
+          ? 'Claude Code shows no pictures in Rex unless CLAUDE_CODE_FORCE_TERMINAL_IMAGES is 1'
+          : 'this terminal shows no kitty-graphics pictures'
+      const lines = [`Diagrams: drawn as Unicode box drawing (${why})`]
+      if (config.needsImageVariable) {
+        lines.push('To turn pictures on, add this line to ~/.zshenv and start Claude Code in a new Rex tab: [[ $TERM_PROGRAM == rex ]] && export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1')
+      }
+      return { text: [...lines, ...notes].join('\n') }
     }
     const overrides = Object.entries(config.overrides)
       .map(([name, value]) => `${name}=${value}`)

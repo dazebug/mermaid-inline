@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ghosttyColors, kittyColors, normalizeColor, parseGhosttyColors, themeName } from '../bin/terminal-colors.mjs'
+import { ghosttyColors, kittyColors, normalizeColor, parseGhosttyColors, terminalColors, themeName } from '../bin/terminal-colors.mjs'
 
 // A file system of the files named here alone.
 const files = contents => file => contents[file] ?? ''
@@ -52,4 +52,11 @@ test("kitty's colors follow its includes, as a theme set by kitten themes is", (
     '/h/.config/kitty/current-theme.conf': 'background #1e1e2e\nforeground #cdd6f4\n',
   })
   assert.deepEqual(kittyColors({ home: '/h', readFile }), { ok: true, background: '#1e1e2e', foreground: '#cdd6f4', source: 'kitty.conf' })
+})
+
+test('Rex explains why its theme colors are unavailable', () => {
+  assert.deepEqual(terminalColors({ terminal: 'rex' }), {
+    ok: false,
+    reason: "the plugin does not read Rex's theme colors",
+  })
 })

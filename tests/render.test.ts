@@ -9,9 +9,9 @@ const REPLY = 'Before.\n\n' + DIAGRAM + '\n\nAfter.'
 // cache that answers `cached` for every key (or holds nothing), and a message
 // drawing that shows the text it was handed, a bullet marking the reply's
 // first, or an engine element when `engineElement` is set.
-function engine(on: On, cached?: unknown, options: { engineElement?: boolean } = {}) {
+function engine(on: On, cached?: unknown, options: { engineElement?: boolean; env?: Record<string, string> } = {}) {
   on('session.start', async ($, e) => ({ cwd: e.cwd }))
-  on('env.get', async () => ({ value: undefined }))
+  on('env.get', async ($, e) => ({ value: options.env?.[e.name] }))
   on('settings.read', async () => ({ value: {} }))
   on('command.register', async ($, e) => ({ value: { command: e.name } }))
   on('clock.every', async () => ({ value: undefined }))
@@ -148,4 +148,72 @@ test('with mode off a reply is drawn as written', { options: { mode: 'off' } }, 
   await $.session.start(SESSION)
   const ui = await draw($, REPLY)
   expect((await ui.findAll({ type: 'Text' })).map(found => found.text)).toEqual(['● ' + REPLY])
+})
+
+function probeResult(answer: object) {
+  return { exitCode: 0, stdout: JSON.stringify(answer), stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
+}
+
+test('auto probes Rex before Ghostty and kitty', async ($, on) => {
+  const cases: Record<string, string>[] = [
+    { TERM_PROGRAM: 'rex' },
+    { TERM: 'xterm-rex' },
+    { TERM_PROGRAM: 'rex', KITTY_WINDOW_ID: '1' },
+    { TERM_PROGRAM: 'rex', TERM: 'xterm-ghostty' },
+  ]
+  const options = { env: cases[0] }
+  engine(on, undefined, options)
+  const requests: string[] = []
+  on('process.run', async ($, e) => {
+    requests.push(JSON.parse(e.init?.stdin ?? '{}').terminal)
+    return { value: probeResult({}) }
+  })
+  for (const env of cases) {
+    options.env = { ...env, CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1' }
+    await $.session.start(SESSION)
+  }
+  expect(requests).toEqual(['rex', 'rex', 'rex', 'rex'])
+})
+
+test('Rex keeps the configured cell and Claude Code colors when the probe cannot read them', async ($, on) => {
+  engine(on, undefined, { env: { TERM_PROGRAM: 'rex', CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1' } })
+  on('process.run', async () => ({
+    value: probeResult({
+      cell: { ok: false, reason: "Rex's font settings can only be read on the Mac that runs Rex" },
+      colors: { ok: false, reason: "the plugin does not read Rex's theme colors" },
+    }),
+  }))
+  await $.session.start(SESSION)
+  const { text } = await $.command.run({ command: 'mermaid-inline', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })
+  expect(text).toContain('Diagrams: drawn as pictures')
+  expect(text).toContain('Cell: height/width 2.125, 1.308 em tall')
+  expect(text).toContain("Rex's font settings can only be read on the Mac that runs Rex); using the settings")
+  expect(text).toContain("the plugin does not read Rex's theme colors); theme auto fits Claude Code's dark or light theme")
+})
+
+test('Rex explains how to enable pictures outside tmux', async ($, on) => {
+  const options: { env: Record<string, string> } = { env: { TERM_PROGRAM: 'rex' } }
+  engine(on, undefined, options)
+  let calls = 0
+  on('process.run', async () => {
+    calls++
+    return { value: probeResult({}) }
+  })
+  const command = {
+    command: 'mermaid-inline',
+    args: '',
+    origin: { kind: 'composer' as const },
+    presentation: { isFullscreen: false, columns: 80 },
+  }
+  await $.session.start(SESSION)
+  expect(calls).toBe(0)
+  expect((await $.command.run(command)).text).toBe([
+    'Diagrams: drawn as Unicode box drawing (Claude Code shows no pictures in Rex unless CLAUDE_CODE_FORCE_TERMINAL_IMAGES is 1)',
+    'To turn pictures on, add this line to ~/.zshenv and start Claude Code in a new Rex tab: [[ $TERM_PROGRAM == rex ]] && export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1',
+  ].join('\n'))
+
+  options.env = { TERM_PROGRAM: 'rex', CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1', TMUX: '/tmp/tmux/default,1,0' }
+  await $.session.start(SESSION)
+  expect(calls).toBe(0)
+  expect((await $.command.run(command)).text).toBe('Diagrams: drawn as Unicode box drawing (this terminal shows no kitty-graphics pictures)')
 })

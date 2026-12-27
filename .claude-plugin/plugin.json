@@ -1,8 +1,8 @@
 {
   "name": "mermaid-inline",
   "displayName": "Mermaid Inline",
-  "version": "0.1.3",
-  "description": "Draws the Mermaid diagrams in Claude's replies: as pictures in Ghostty, cmux and kitty, and as Unicode box drawing in other terminals",
+  "version": "0.1.4",
+  "description": "Draws the Mermaid diagrams in Claude's replies: as pictures in Ghostty, cmux and kitty, and in Rex with an environment variable set, and as Unicode box drawing in other terminals",
   "author": {
     "name": "dazebug",
     "url": "https://github.com/dazebug"
@@ -20,13 +20,14 @@
     "terminal",
     "ghostty",
     "kitty",
+    "rex",
     "mod"
   ],
   "userConfig": {
     "mode": {
       "type": "string",
       "title": "How to show diagrams",
-      "description": "auto (the default) draws pictures in terminals that show kitty-graphics pictures (Ghostty, cmux, kitty; not inside tmux) and Unicode box drawing elsewhere. on always draws pictures, text always draws box drawing, off leaves the code blocks as written.",
+      "description": "auto (the default) draws pictures in terminals that show kitty-graphics pictures (Ghostty, cmux, kitty, and Rex when CLAUDE_CODE_FORCE_TERMINAL_IMAGES is 1; not inside tmux) and Unicode box drawing elsewhere. on always draws pictures, text always draws box drawing, off leaves the code blocks as written.",
       "default": "auto"
     },
     "teach_claude": {
@@ -38,7 +39,7 @@
     "theme": {
       "type": "string",
       "title": "Diagram theme",
-      "description": "auto (the default) draws on your terminal's own background in its text color. Or one of zinc-light, zinc-dark, tokyo-night, tokyo-night-storm, tokyo-night-light, catppuccin-mocha, catppuccin-latte, nord, nord-light, dracula, github-light, github-dark, solarized-light, solarized-dark, one-dark, drawn on its own background.",
+      "description": "auto (the default) draws on your terminal's own background in its text color, or in Rex, whose colors the plugin does not read, in a color that fits Claude Code's theme. Or one of zinc-light, zinc-dark, tokyo-night, tokyo-night-storm, tokyo-night-light, catppuccin-mocha, catppuccin-latte, nord, nord-light, dracula, github-light, github-dark, solarized-light, solarized-dark, one-dark, drawn on its own background.",
       "default": "auto"
     },
     "colors": {
@@ -70,7 +71,7 @@
     "font_metrics": {
       "type": "string",
       "title": "Terminal font geometry",
-      "description": "auto (the default) reads your terminal's font from its config (Ghostty, cmux, kitty) and works out the two numbers below the way the terminal does; they apply only when that fails. manual always uses them.",
+      "description": "auto (the default) reads your terminal's font from its settings (Ghostty, cmux, kitty, Rex) and calculates the two numbers below from the font metrics; they apply only when that fails. manual always uses them.",
       "default": "auto"
     },
     "cell_aspect": {

@@ -1,11 +1,11 @@
 // Works out the terminal font's cell geometry the way the terminal does, so
 // the mod can size diagram pictures to whole cells without the user
 // measuring anything. Adapted from latex-inline's bin/font-metrics.mjs (MIT,
-// the same author). `terminalCell({ terminal })`, with `ghostty` or `kitty`,
-// answers `{ ok: true, family, file, size, cell_aspect, baseline,
-// line_height }`, or `{ ok: false, reason }` when the font can't be worked
-// out. It reads the terminal's config file and the headers of installed font
-// files, and nothing else.
+// the same author). For `ghostty`, `rex` or `kitty`,
+// `terminalCell({ terminal })` answers `{ ok: true, family, file, size,
+// cell_aspect, baseline, line_height }`, or `{ ok: false, reason }` when
+// the font can't be worked out. It reads only terminal config files or
+// Rex's macOS defaults, and the headers of installed font files.
 //
 // Ghostty (and cmux, which reads Ghostty's config) sizes a cell from the
 // font's tables: the widest advance among printable ASCII is the width, and
@@ -14,7 +14,11 @@
 // box, centered in that rounded height, puts it. This follows Ghostty's own
 // computation (MIT), in src/font/Metrics.zig and the face code of v1.3.1
 // (linked in the README).
+// Rex uses Ghostty's cell calculation here. Rex has its own renderer, and
+// the result was compared with Rex's own cell at one size only: Fira Code
+// at 12pt on a 2x display.
 // kitty rounds differently, so for kitty the unrounded design metrics stand in.
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -319,11 +323,34 @@ export function ghosttyConfigText(home, xdgConfigHome, platform) {
   return files.map(readIfExists).join('\n')
 }
 
+const REX_FONT_NAME = 'Workspace.terminalFontName'
+const REX_FONT_SIZE = 'Workspace.terminalFontPointSize'
+
+// Rex for Mac keeps its settings in macOS defaults, passed here as
+// `defaults read` prints them. A setting never changed has no key.
+export function parseRexPreferences(preferences) {
+  const fontFamily = preferences[REX_FONT_NAME]?.trim() || undefined
+  const points = Number(preferences[REX_FONT_SIZE])
+  const fontSize = Number.isFinite(points) && points > 0 ? points : undefined
+  return { fontFamily, fontSize }
+}
+
+// A missing key makes `defaults read` exit with status 1.
+function readRexPreference(name) {
+  try {
+    return execFileSync('defaults', ['read', 'com.superlogical.rex', name], { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  } catch (error) {
+    if (error.status === 1) return undefined
+    throw error
+  }
+}
+
 export function terminalCell({
   terminal,
   home = os.homedir(),
   xdgConfigHome = process.env.XDG_CONFIG_HOME,
   platform = process.platform,
+  readPreference = readRexPreference,
 }) {
   // Macs draw at a 2x backing scale, other systems mostly at 1x; the scale
   // only moves where the pixel rounding falls.
@@ -339,6 +366,23 @@ export function terminalCell({
     const metrics = readFontMetrics(file, config.fontFamily)
     if (metrics === undefined) return { ok: false, reason: `could not read the metrics of ${file}` }
     return { ok: true, family: config.fontFamily, file, size, ...ghosttyCell(metrics, size, scale) }
+  }
+  if (terminal === 'rex') {
+    if (platform !== 'darwin') return { ok: false, reason: "Rex's font settings can only be read on the Mac that runs Rex" }
+    const config = parseRexPreferences({
+      [REX_FONT_NAME]: readPreference(REX_FONT_NAME),
+      [REX_FONT_SIZE]: readPreference(REX_FONT_SIZE),
+    })
+    // Rex's docs name no default font or size. Its changelog names Menlo as
+    // the font it falls back to, and 12pt gives the cell Rex 1.0.2 draws
+    // with no size set.
+    const family = config.fontFamily ?? 'Menlo'
+    const size = config.fontSize ?? 12
+    const file = findFontFile(family, fontDirs(home, platform))
+    if (file === undefined) return { ok: false, reason: `font "${family}" not found in the font folders` }
+    const metrics = readFontMetrics(file, family)
+    if (metrics === undefined) return { ok: false, reason: `could not read the metrics of ${file}` }
+    return { ok: true, family, file, size, ...ghosttyCell(metrics, size, scale) }
   }
   if (terminal === 'kitty') {
     const xdg = xdgConfigHome || path.join(home, '.config')

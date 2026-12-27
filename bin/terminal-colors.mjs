@@ -7,7 +7,8 @@
 // `terminalColors({ terminal, prefersDark })` answers `{ ok: true, background, foreground, source }` or `{ ok: false,
 // reason }`. It reads the terminal's config files and theme files, and on
 // macOS the system's dark mode setting when the Ghostty theme depends on
-// it. Rex colors are unavailable through documented settings.
+// it. Rex's settings name its theme but not a built-in theme's colors,
+// so `rex` always answers `ok: false`.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -178,7 +179,7 @@ export function terminalColors({
   resourcesDir = process.env.GHOSTTY_RESOURCES_DIR,
 }) {
   if (terminal === 'ghostty') return ghosttyColors({ home, xdgConfigHome, platform, resourcesDir, prefersDark })
-  if (terminal === 'rex') return { ok: false, reason: "Rex offers no documented way to read its theme's colors" }
+  if (terminal === 'rex') return { ok: false, reason: "the plugin does not read Rex's theme colors" }
   if (terminal === 'kitty') return kittyColors({ home, xdgConfigHome })
   return { ok: false, reason: `no color rules for terminal "${terminal}"` }
 }

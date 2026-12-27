@@ -57,6 +57,6 @@ test("kitty's colors follow its includes, as a theme set by kitten themes is", (
 test('Rex explains why its theme colors are unavailable', () => {
   assert.deepEqual(terminalColors({ terminal: 'rex' }), {
     ok: false,
-    reason: "Rex offers no documented way to read its theme's colors",
+    reason: "the plugin does not read Rex's theme colors",
   })
 })

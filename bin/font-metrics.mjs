@@ -327,8 +327,7 @@ const REX_FONT_NAME = 'Workspace.terminalFontName'
 const REX_FONT_SIZE = 'Workspace.terminalFontPointSize'
 
 // Rex for Mac keeps its settings in macOS defaults, passed here as
-// `defaults read` prints them. A setting never changed has no key; Rex
-// then uses Menlo at 12pt.
+// `defaults read` prints them. A setting never changed has no key.
 export function parseRexPreferences(preferences) {
   const fontFamily = preferences[REX_FONT_NAME]?.trim() || undefined
   const points = Number(preferences[REX_FONT_SIZE])
@@ -374,6 +373,9 @@ export function terminalCell({
       [REX_FONT_NAME]: readPreference(REX_FONT_NAME),
       [REX_FONT_SIZE]: readPreference(REX_FONT_SIZE),
     })
+    // Rex's docs name no default font or size. Its changelog names Menlo as
+    // the font it falls back to, and 12pt gives the cell Rex 1.0.2 draws
+    // with no size set.
     const family = config.fontFamily ?? 'Menlo'
     const size = config.fontSize ?? 12
     const file = findFontFile(family, fontDirs(home, platform))
